@@ -211,17 +211,25 @@ def create_app():
     # ── Auth ──────────────────────────────────────────────────────────────────
     @app.route("/login", methods=["GET", "POST"])
     def login():
+        # Paso 1: solo el correo. Paso 2: la contraseña (o crearla si es su primer acceso).
+        email = ""
         if request.method == "POST":
-            email = request.form["email"].strip().lower()
+            email = request.form.get("email", "").strip().lower()
             u = User.query.filter(func.lower(User.email) == email).first()
-            if u and u.needs_password:
+            if not u:
+                flash("No existe un usuario con ese correo.")
+                return render_template("login.html", email=email, step=1)
+            if u.needs_password:
                 session["setup_uid"] = u.id
                 return redirect(url_for("first_password", next=request.args.get("next")))
-            if u and u.check_password(request.form.get("password", "")):
+            if "password" not in request.form:
+                return render_template("login.html", email=u.email, step=2)
+            if u.check_password(request.form["password"]):
                 login_user(u)
                 return redirect(request.args.get("next") or url_for("dashboard"))
-            flash("El correo o la contraseña no son correctos.")
-        return render_template("login.html")
+            flash("La contraseña no es correcta.")
+            return render_template("login.html", email=u.email, step=2)
+        return render_template("login.html", email=email, step=1)
 
     @app.route("/primer-acceso", methods=["GET", "POST"])
     def first_password():
