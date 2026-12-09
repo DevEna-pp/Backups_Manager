@@ -1,0 +1,93 @@
+{% if progress %}
+<div class="mb-4 rounded-xl border border-sky-400/20 bg-sky-400/5 p-5" role="status">
+  <div class="flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="relative flex h-2.5 w-2.5">
+        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-70"></span>
+        <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-sky-400"></span>
+      </span>
+      <p class="text-sm font-medium text-white">Respaldando
+        {% for b in progress.active %}{{ b.connection.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    </div>
+    <p class="text-sm text-sky-200">{{ progress.done }} de {{ progress.total }}</p>
+  </div>
+  <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800">
+    <div class="h-full rounded-full bg-sky-400 transition-all duration-700" style="width: {{ [progress.pct, 5]|max }}%"></div>
+  </div>
+</div>
+{% endif %}
+
+{% set bad = health|selectattr("state", "in", ["failed", "stale"])|list %}
+{% if bad %}
+<div class="mb-4 rounded-xl border-l-4 border-red-500 bg-red-500/5 px-5 py-4" role="alert">
+  <p class="flex items-center gap-2 text-sm font-semibold text-red-200">
+    {{ icon('alert', 'h-4 w-4') }}
+    {{ bad|length }} base{{ 's' if bad|length > 1 }} necesita{{ 'n' if bad|length > 1 }} atención
+  </p>
+  <ul class="mt-2 space-y-1 text-sm text-slate-300">
+    {% for h in bad %}
+    <li>
+      {% if h.state == 'failed' %}
+        El último respaldo de <b class="font-medium text-white">{{ h.c.name }}</b> falló {{ h.last.created_at|ago }}.
+        <a class="text-red-300 underline underline-offset-2" href="/backups/{{ h.last.id }}">Ver el log</a>
+      {% else %}
+        <b class="font-medium text-white">{{ h.c.name }}</b> no tiene un respaldo exitoso desde {{ h.last_ok.created_at|ago }}.
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<section class="panel" aria-label="Estado por base">
+  <div class="flex items-center justify-between border-b border-white/5 px-5 py-4">
+    <h2 class="font-semibold text-white">Estado por base</h2>
+    <p class="text-sm text-slate-400">Últimos 14 días, el de hoy a la derecha</p>
+  </div>
+
+  {% for h in health %}
+  <div class="flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4 {{ 'border-t border-white/5' if not loop.first }} {{ 'opacity-60' if h.state == 'paused' }}">
+    <div class="min-w-[11rem] flex-1">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p class="font-medium text-white">{{ h.c.name }}</p>
+        {{ badge(h.state) }}
+      </div>
+      <p class="mt-1 flex items-center gap-1.5 text-sm text-slate-400">{{ os_logo(h.c.server.os, 'sm') }}{{ h.c.server.name }}, {{ h.c.mode|modelabel }}</p>
+    </div>
+
+    <div class="flex items-end gap-[3px]" role="img"
+         aria-label="Historial de {{ h.bars|length }} días de {{ h.c.name }}">
+      {% for bar in h.bars %}
+        <span class="h-7 w-2 rounded-sm {{ cell(bar.status) }} {{ 'ring-1 ring-white/50' if loop.last }}"
+              title="{{ bar.day.strftime('%d/%m') }}: {% if bar.n %}{{ bar.n }} respaldo{{ 's' if bar.n > 1 }}, {{ 'con fallos' if bar.status == 'failed' else ('con avisos' if bar.status == 'warning' else 'sin problemas') }}{% else %}sin respaldos{% endif %}"></span>
+      {% endfor %}
+    </div>
+
+    <div class="w-44 text-sm">
+      {% if h.last_ok %}
+        <p class="text-slate-200">{{ h.last_ok.created_at|ago }}</p>
+        <p class="text-slate-500">{{ h.last_size|filesize }}, {{ h.total }} en total</p>
+      {% else %}
+        <p class="text-slate-400">Sin respaldos exitosos</p>
+      {% endif %}
+    </div>
+
+    <div class="flex items-center gap-2">
+      <form method="post" action="/backups/run/{{ h.c.id }}">
+        <button class="btn-ghost btn-sm {{ 'opacity-50 cursor-not-allowed' if h.state in ('running', 'paused') }}"
+                {% if h.state in ('running', 'paused') %}disabled{% endif %}>
+          {{ icon('play', 'h-3.5 w-3.5') }} Respaldar
+        </button>
+      </form>
+      {% if h.last %}
+        <a href="/backups/{{ h.last.id }}" class="btn-ghost btn-sm">Ver log</a>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="px-5 py-10 text-center">
+    <p class="text-slate-300">No hay bases de datos registradas.</p>
+    <a href="/databases" class="mt-3 inline-block text-sm text-indigo-300 underline underline-offset-2">Agregar la primera base</a>
+  </div>
+  {% endfor %}
+</section>

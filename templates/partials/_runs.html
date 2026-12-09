@@ -1,0 +1,59 @@
+<section class="panel overflow-hidden" aria-label="Actividad reciente">
+  <div class="flex items-center justify-between border-b border-white/5 px-5 py-4">
+    <h2 class="font-semibold text-white">Actividad reciente</h2>
+    <a href="/history" class="text-sm text-indigo-300 hover:text-indigo-200">Ver historial completo</a>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[40rem] text-left text-sm">
+      <thead class="text-slate-400">
+        <tr>
+          <th class="px-5 py-3 font-medium">Base</th>
+          <th class="px-3 py-3 font-medium">Estado</th>
+          <th class="px-3 py-3 font-medium">Inicio</th>
+          <th class="px-3 py-3 font-medium">Duración</th>
+          <th class="px-3 py-3 font-medium">Archivos</th>
+          <th class="px-5 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for b in backups %}
+        <tr class="hover:bg-white/[0.02]">
+          <td class="px-5 py-3">
+            <p class="font-medium text-white">{{ b.connection.name }}</p>
+            <p class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">{{ os_logo(b.connection.server.os, 'sm') }}{{ b.connection.server.name }}</p>
+          </td>
+          <td class="px-3 py-3">{{ badge(b.status) }}</td>
+          <td class="px-3 py-3">
+            <p class="text-slate-200">{{ b.created_at|ago }}</p>
+            <p class="text-xs text-slate-500">{{ b.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+          </td>
+          <td class="px-3 py-3 text-slate-300">
+            {{ ((b.finished_at or now) - b.created_at).total_seconds()|dur }}
+          </td>
+          <td class="px-3 py-3">
+            {% for f in b.files or [] %}
+              <a href="/backups/{{ b.id }}/download/{{ loop.index0 }}"
+                 class="mb-1 mr-1 inline-flex items-center gap-1.5 rounded-md border border-white/10 px-2 py-1 font-mono text-xs text-slate-200 hover:bg-white/5"
+                 title="{{ f.name }}">
+                {{ icon('download', 'h-3 w-3') }}{{ f.name.rsplit('.', 1)[-1] }}, {{ f.size|filesize }}
+              </a>
+            {% else %}
+              <span class="text-slate-600">Sin archivos</span>
+            {% endfor %}
+          </td>
+          <td class="px-5 py-3 text-right">
+            <a href="/backups/{{ b.id }}" class="text-indigo-300 hover:text-indigo-200">Ver detalle</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="px-5 py-10 text-center text-slate-400">
+            Todavía no se ha ejecutado ningún respaldo.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

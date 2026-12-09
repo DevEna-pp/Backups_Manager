@@ -1,0 +1,10 @@
+flask
+flask-sqlalchemy
+flask-login
+apscheduler>=3.10,<4
+paramiko
+pymysql
+pymssql
+cryptography
+python-dotenv
+waitress

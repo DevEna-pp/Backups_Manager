@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Bases de datos | Respaldos ENA{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold text-white">Bases de datos</h1>
+  <p class="mt-1 text-sm text-slate-400">Cada base se respalda según su tipo de conexión. Pausar una base la deja fuera del respaldo nocturno y de Respaldar todo.</p>
+</div>
+
+{% if not servers %}
+  <div class="mb-6 rounded-xl border-l-4 border-amber-400 bg-amber-400/5 px-5 py-4 text-sm text-amber-100" role="alert">
+    Antes de agregar una base necesitas registrar un servidor.
+    <a href="/servers" class="underline underline-offset-2">Ir a Servidores</a>
+  </div>
+{% else %}
+<details class="panel mb-6" {{ 'open' if not health }}>
+  <summary class="flex cursor-pointer list-none items-center gap-2 px-5 py-4 font-medium text-white">
+    <span class="text-indigo-300">{{ icon('plus', 'h-4 w-4') }}</span> Agregar base de datos
+  </summary>
+  <form method="post" class="grid grid-cols-1 gap-4 border-t border-white/5 p-5 md:grid-cols-3">
+    <div><label class="lbl" for="server_id">Servidor</label>
+      <select id="server_id" name="server_id" class="fld">
+        {% for s in servers %}<option value="{{ s.id }}">{{ s.name }} ({{ s.host }})</option>{% endfor %}
+      </select></div>
+    <div><label class="lbl" for="name">Alias</label>
+      <input id="name" name="name" placeholder="inventario" required class="fld"></div>
+    <div><label class="lbl" for="mode">Cómo se respalda</label>
+      <select id="mode" name="mode" class="fld" onchange="portHint(this.value)">
+        <option value="ssh_dump">MySQL por SSH (mysqldump en el servidor)</option>
+        <option value="direct_dump">MySQL o MariaDB, conexión directa</option>
+        <option value="sqlserver">SQL Server (.sql y .bak)</option>
+      </select></div>
+    <div><label class="lbl" for="database">Nombre de la base</label>
+      <input id="database" name="database" required class="fld font-mono"></div>
+    <div><label class="lbl" for="db_user">Usuario de la base</label>
+      <input id="db_user" name="db_user" required class="fld"></div>
+    <div><label class="lbl" for="db_password">Contraseña de la base</label>
+      <input id="db_password" name="db_password" type="password" required autocomplete="new-password" class="fld"></div>
+    <div><label class="lbl" for="structure_only_tables">Tablas solo estructura (opcional)</label>
+      <input id="structure_only_tables" name="structure_only_tables" placeholder="cache,sessions" class="fld font-mono"></div>
+    <div><label class="lbl" for="db_port">Puerto (opcional)</label>
+      <input id="db_port" name="db_port" type="number" min="1" max="65535" placeholder="Por defecto" class="fld font-mono">
+      <p id="port-help" class="mt-1 text-xs text-slate-500">Déjalo vacío para usar el puerto estándar del motor.</p></div>
+    <div id="fmt-wrap" class="hidden"><label class="lbl" for="backup_format">Qué se genera</label>
+      <select id="backup_format" name="backup_format" class="fld">
+        <option value="sql">Solo .sql</option>
+          <option value="bak">Solo .bak (necesita SSH en el servidor)</option>
+          <option value="both">.sql y .bak (el .bak necesita SSH)</option>
+      </select>
+      <p class="mt-1 text-xs text-slate-500">Se crea solo lo que elijas, en el servidor y en esta máquina.</p></div>
+    <div><label class="lbl" for="retention_days">Días de retención</label>
+      <input id="retention_days" name="retention_days" type="number" min="1" value="30" class="fld"></div>
+    <div class="flex items-end justify-end md:col-span-3"><button class="btn-primary">Guardar base</button></div>
+  </form>
+</details>
+{% endif %}
+
+<section class="panel overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[56rem] text-left text-sm">
+      <thead class="text-slate-400">
+        <tr>
+          <th class="px-5 py-3 font-medium">Alias</th>
+          <th class="px-3 py-3 font-medium">Base</th>
+          <th class="px-3 py-3 font-medium">Tipo</th>
+          <th class="px-3 py-3 font-medium">Estado</th>
+          <th class="px-3 py-3 font-medium">Último respaldo</th>
+          <th class="px-3 py-3 font-medium">Conexión</th>
+          <th class="px-5 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for h in health %}
+        {% set d = h.c %}
+        <tr class="hover:bg-white/[0.02] {{ 'opacity-60' if not d.enabled }}">
+          <td class="px-5 py-3">
+            <p class="font-medium text-white">{{ d.name }}</p>
+            <p class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">{{ os_logo(d.server.os, 'sm') }}{{ d.server.name }}</p>
+          </td>
+          <td class="px-3 py-3">
+            <p class="font-mono text-slate-200">{{ d.database }}</p>
+            {% if d.only_structure %}<p class="text-xs text-slate-500">Solo estructura: {{ d.only_structure|join(', ') }}</p>{% endif %}
+          </td>
+          <td class="px-3 py-3">
+            <p class="text-slate-200">{{ d.mode|modelabel }}</p>
+            <p class="text-xs text-slate-500">{% if d.mode == 'sqlserver' %}{{ d.backup_format|fmtlabel }}, {% endif %}{% if d.db_port %}puerto {{ d.db_port }}, {% endif %}guarda {{ d.retention_days }} días</p>
+          </td>
+          <td class="px-3 py-3">{{ badge(h.state) }}</td>
+          <td class="px-3 py-3 text-slate-300">
+            {% if h.last_ok %}{{ h.last_ok.created_at|ago }}<p class="text-xs text-slate-500">{{ h.last_size|filesize }}</p>
+            {% else %}<span class="text-slate-500">Ninguno</span>{% endif %}
+          </td>
+          <td class="px-3 py-3">
+            <div class="flex items-center gap-2">
+              <button hx-post="/databases/{{ d.id }}/test" hx-target="#res-d{{ d.id }}" hx-swap="innerHTML"
+                      hx-on::before-request="document.getElementById('res-d{{ d.id }}').textContent='Probando…'"
+                      class="btn-ghost btn-sm">{{ icon('zap', 'h-3.5 w-3.5') }} Probar</button>
+              <span id="res-d{{ d.id }}" class="max-w-[14rem] text-xs" aria-live="polite"></span>
+            </div>
+          </td>
+          <td class="px-5 py-3">
+            <div class="flex items-center justify-end gap-2">
+              <form method="post" action="/backups/run/{{ d.id }}">
+                <button class="btn-ghost btn-sm {{ 'opacity-50 cursor-not-allowed' if h.state in ('running', 'paused') }}"
+                        {% if h.state in ('running', 'paused') %}disabled{% endif %}>{{ icon('play', 'h-3.5 w-3.5') }} Respaldar</button>
+              </form>
+              <button type="button" class="btn-ghost btn-sm"
+                      onclick="document.getElementById('edit-d{{ d.id }}').classList.toggle('hidden')">Editar</button>
+              <form method="post" action="/databases/{{ d.id }}/toggle">
+                <button class="btn-ghost btn-sm" title="{{ 'Pausar' if d.enabled else 'Activar' }} {{ d.name }}">
+                  {{ icon('pause' if d.enabled else 'play', 'h-3.5 w-3.5') }} {{ 'Pausar' if d.enabled else 'Activar' }}
+                </button>
+              </form>
+              <form method="post" action="/databases/{{ d.id }}/delete"
+                    onsubmit="return confirm('Se borrarán también todos los respaldos de {{ d.name }}. ¿Continuar?')">
+                <button class="btn-ghost btn-sm text-red-300 hover:bg-red-500/10" title="Eliminar {{ d.name }}" aria-label="Eliminar {{ d.name }}">{{ icon('trash', 'h-3.5 w-3.5') }}</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        <tr id="edit-d{{ d.id }}" class="hidden bg-black/20">
+          <td colspan="7" class="px-5 py-5">
+            <form method="post" action="/databases/{{ d.id }}/edit" class="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div><label class="lbl" for="en{{ d.id }}">Alias</label>
+                <input id="en{{ d.id }}" name="name" value="{{ d.name }}" required class="fld"></div>
+              <div><label class="lbl" for="ed{{ d.id }}">Nombre de la base</label>
+                <input id="ed{{ d.id }}" name="database" value="{{ d.database }}" required class="fld font-mono"></div>
+              <div><label class="lbl" for="ep{{ d.id }}">Puerto (opcional)</label>
+                <input id="ep{{ d.id }}" name="db_port" type="number" min="1" max="65535" value="{{ d.db_port or '' }}"
+                       placeholder="Por defecto{% if d.port %} ({{ d.port }}){% endif %}" class="fld font-mono"></div>
+              <div><label class="lbl" for="eu{{ d.id }}">Usuario de la base</label>
+                <input id="eu{{ d.id }}" name="db_user" value="{{ d.db_user }}" required class="fld"></div>
+              <div><label class="lbl" for="ew{{ d.id }}">Contraseña de la base</label>
+                <input id="ew{{ d.id }}" name="db_password" type="password" autocomplete="new-password"
+                       placeholder="Déjala vacía para conservar la actual" class="fld"></div>
+              <div><label class="lbl" for="er{{ d.id }}">Días de retención</label>
+                <input id="er{{ d.id }}" name="retention_days" type="number" min="1" value="{{ d.retention_days }}" class="fld"></div>
+              {% if d.mode == 'sqlserver' %}
+              <div><label class="lbl" for="ef{{ d.id }}">Qué se genera</label>
+                <select id="ef{{ d.id }}" name="backup_format" class="fld">
+                  <option value="sql" {{ 'selected' if d.backup_format in (none, 'sql') }}>Solo .sql</option>
+          <option value="bak" {{ 'selected' if d.backup_format == 'bak' }}>Solo .bak (necesita SSH en el servidor)</option>
+          <option value="both" {{ 'selected' if d.backup_format == 'both' }}>.sql y .bak (el .bak necesita SSH)</option>
+                </select></div>
+              {% endif %}
+              <div class="md:col-span-2"><label class="lbl" for="es{{ d.id }}">Tablas solo estructura</label>
+                <input id="es{{ d.id }}" name="structure_only_tables" value="{{ d.structure_only_tables or '' }}"
+                       placeholder="cache,sessions" class="fld font-mono"></div>
+              <div class="flex items-end justify-end gap-2">
+                <button type="button" class="btn-ghost"
+                        onclick="document.getElementById('edit-d{{ d.id }}').classList.add('hidden')">Cancelar</button>
+                <button class="btn-primary">Guardar cambios</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="px-5 py-10 text-center">
+          <p class="text-slate-300">Todavía no hay bases registradas.</p>
+          <p class="mt-1 text-sm text-slate-500">Agrega la primera con el formulario de arriba.</p>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function portHint(mode) {
+    var p = document.getElementById('db_port'), h = document.getElementById('port-help');
+    if (!p) return;
+    var d = {ssh_dump: ['Por defecto', 'Solo si MySQL escucha en un puerto distinto al estándar (se conecta a 127.0.0.1 dentro del servidor).'],
+             direct_dump: ['3306', 'Puerto estándar de MySQL y MariaDB: 3306.'],
+             sqlserver: ['1433', 'Puerto estándar de SQL Server: 1433. Si usas otro, escríbelo aquí.']}[mode];
+    p.placeholder = d[0]; h.textContent = d[1];
+    var w = document.getElementById('fmt-wrap'); if (w) w.classList.toggle('hidden', mode !== 'sqlserver');
+  }
+  var m = document.getElementById('mode'); if (m) portHint(m.value);
+</script>
+{% endblock %}

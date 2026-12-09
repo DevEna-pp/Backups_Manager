@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Servidores | Respaldos ENA{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold text-white">Servidores</h1>
+  <p class="mt-1 text-sm text-slate-400">Las máquinas donde viven tus bases de datos. Las contraseñas se guardan cifradas.</p>
+</div>
+
+<details class="panel mb-6" {{ 'open' if not servers }}>
+  <summary class="flex cursor-pointer list-none items-center gap-2 px-5 py-4 font-medium text-white">
+    <span class="text-indigo-300">{{ icon('plus', 'h-4 w-4') }}</span> Agregar servidor
+  </summary>
+  <form method="post" class="grid grid-cols-1 gap-4 border-t border-white/5 p-5 md:grid-cols-3">
+    <div><label class="lbl" for="new-name">Nombre</label>
+      <input id="new-name" name="name" placeholder="Ubuntu" required class="fld"></div>
+    <div><label class="lbl" for="new-host">IP o host</label>
+      <input id="new-host" name="host" placeholder="172.100.11.4" required class="fld font-mono"></div>
+    <div><label class="lbl" for="new-os">Sistema operativo</label>
+      <select id="new-os" name="os" class="fld"><option value="linux">Linux</option><option value="windows">Windows</option></select></div>
+    <div><label class="lbl" for="new-user">Usuario SSH (opcional)</label>
+      <input id="new-user" name="ssh_user" class="fld"></div>
+    <div><label class="lbl" for="new-pass">Contraseña SSH</label>
+      <input id="new-pass" name="ssh_password" type="password" autocomplete="new-password" class="fld"></div>
+    <div><label class="lbl" for="new-port">Puerto SSH</label>
+      <input id="new-port" name="ssh_port" type="number" value="22" class="fld"></div>
+    <div class="flex justify-end md:col-span-3"><button class="btn-primary">Guardar servidor</button></div>
+  </form>
+</details>
+
+<div class="grid gap-4 lg:grid-cols-2">
+  {% for s in servers %}
+  {% set dbs = dbs_by.get(s.id, []) %}
+  <article class="panel flex flex-col">
+
+    <header class="flex items-start justify-between gap-3 p-5">
+      <div class="flex min-w-0 items-center gap-3">
+        {{ os_logo(s.os, 'lg') }}
+        <div class="min-w-0">
+          <h2 class="truncate font-semibold text-white">{{ s.name }}</h2>
+          <p class="font-mono text-sm text-slate-400">{{ s.host }}</p>
+        </div>
+      </div>
+      <span class="shrink-0 rounded-full bg-white/5 px-2.5 py-0.5 text-xs font-medium text-slate-300 ring-1 ring-inset ring-white/10">
+        {{ 'Windows' if s.os == 'windows' else 'Linux' }}
+      </span>
+    </header>
+
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/5 px-5 py-4 text-sm">
+      <div>
+        <dt class="text-slate-500">Usuario SSH</dt>
+        <dd class="mt-0.5 text-slate-200">{{ s.ssh_user or 'No configurado' }}</dd>
+      </div>
+      <div>
+        <dt class="text-slate-500">Puerto SSH</dt>
+        <dd class="mt-0.5 text-slate-200">{{ s.ssh_port if s.ssh_user else 'No aplica' }}</dd>
+      </div>
+      <div class="col-span-2">
+        <dt class="text-slate-500">Contraseña SSH</dt>
+        <dd class="mt-0.5 text-slate-200">{{ 'Guardada y cifrada' if s.ssh_password_enc else 'No configurada' }}</dd>
+      </div>
+    </dl>
+
+    <div class="border-t border-white/5 px-5 py-4">
+      <p class="mb-2 text-sm text-slate-500">Bases en este servidor ({{ dbs|length }})</p>
+      <div class="flex flex-wrap gap-2">
+        {% for d in dbs %}
+          <a href="/databases" class="rounded-md border border-white/10 px-2.5 py-1 text-sm text-slate-200 hover:bg-white/5"
+             title="{{ d.database }}, {{ d.mode|modelabel }}">
+            {{ d.name }} <span class="text-xs text-slate-500">{{ d.mode|modelabel }}</span>
+          </a>
+        {% else %}
+          <span class="text-sm text-slate-500">Ninguna todavía. Agrégalas en Bases de datos.</span>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="res-s{{ s.id }}" class="border-t border-white/5 px-5 py-3 text-sm empty:hidden" aria-live="polite"></div>
+
+    <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-white/5 px-5 py-3">
+      <button hx-post="/servers/{{ s.id }}/test" hx-target="#res-s{{ s.id }}" hx-swap="innerHTML"
+              hx-on::before-request="document.getElementById('res-s{{ s.id }}').textContent='Probando conexión…'"
+              class="btn-ghost btn-sm">{{ icon('zap', 'h-3.5 w-3.5') }} Probar conexión</button>
+
+      <div class="flex items-center gap-2">
+        <button type="button" class="btn-ghost btn-sm"
+                onclick="document.getElementById('edit-s{{ s.id }}').classList.toggle('hidden')">Editar</button>
+        <form method="post" action="/servers/{{ s.id }}/delete" onsubmit="return confirm('¿Eliminar el servidor {{ s.name }}?')">
+          <button class="btn-ghost btn-sm {{ 'opacity-40 cursor-not-allowed' if dbs else 'text-red-300 hover:bg-red-500/10' }}"
+                  {% if dbs %}disabled title="Elimina primero sus bases de datos"{% else %}title="Eliminar servidor"{% endif %}
+                  aria-label="Eliminar {{ s.name }}">{{ icon('trash', 'h-3.5 w-3.5') }} Eliminar</button>
+        </form>
+      </div>
+    </footer>
+
+    <form id="edit-s{{ s.id }}" method="post" action="/servers/{{ s.id }}/edit"
+          class="hidden grid-cols-1 gap-4 border-t border-white/5 bg-black/20 p-5 [&:not(.hidden)]:grid sm:grid-cols-2">
+      <div><label class="lbl" for="n{{ s.id }}">Nombre</label>
+        <input id="n{{ s.id }}" name="name" value="{{ s.name }}" required class="fld"></div>
+      <div><label class="lbl" for="h{{ s.id }}">IP o host</label>
+        <input id="h{{ s.id }}" name="host" value="{{ s.host }}" required class="fld font-mono"></div>
+      <div><label class="lbl" for="o{{ s.id }}">Sistema operativo</label>
+        <select id="o{{ s.id }}" name="os" class="fld">
+          <option value="linux" {{ 'selected' if s.os == 'linux' }}>Linux</option>
+          <option value="windows" {{ 'selected' if s.os == 'windows' }}>Windows</option>
+        </select></div>
+      <div><label class="lbl" for="p{{ s.id }}">Puerto SSH</label>
+        <input id="p{{ s.id }}" name="ssh_port" type="number" value="{{ s.ssh_port or 22 }}" class="fld"></div>
+      <div><label class="lbl" for="u{{ s.id }}">Usuario SSH</label>
+        <input id="u{{ s.id }}" name="ssh_user" value="{{ s.ssh_user or '' }}" class="fld"></div>
+      <div><label class="lbl" for="w{{ s.id }}">Contraseña SSH</label>
+        <input id="w{{ s.id }}" name="ssh_password" type="password" autocomplete="new-password"
+               placeholder="Déjala vacía para conservar la actual" class="fld"></div>
+      <div class="flex justify-end gap-2 sm:col-span-2">
+        <button type="button" class="btn-ghost"
+                onclick="document.getElementById('edit-s{{ s.id }}').classList.add('hidden')">Cancelar</button>
+        <button class="btn-primary">Guardar cambios</button>
+      </div>
+    </form>
+  </article>
+  {% else %}
+  <div class="panel px-5 py-10 text-center lg:col-span-2">
+    <p class="text-slate-300">Todavía no hay servidores.</p>
+    <p class="mt-1 text-sm text-slate-500">Agrega el primero con el formulario de arriba.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

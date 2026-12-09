@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Respaldos ENA{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold text-white">Dashboard</h1>
+    <p class="mt-1 max-w-xl text-sm text-slate-400">
+      {% if last_ok %}
+        El último respaldo exitoso fue de {{ last_ok.connection.name }} {{ last_ok.created_at|ago }}.
+      {% elif dbs_total %}
+        Todavía no hay respaldos. Pulsa Respaldar todo para crear el primero.
+      {% else %}
+        Aún no hay bases registradas. Empieza agregando un servidor y sus bases de datos.
+      {% endif %}
+    </p>
+  </div>
+  <form method="post" action="/backups/run-all">
+    <button class="btn-primary {{ 'opacity-50 cursor-not-allowed' if not dbs_active }}" {% if not dbs_active %}disabled{% endif %}>
+      {{ icon('play', 'h-4 w-4') }} Respaldar todo
+    </button>
+  </form>
+</div>
+
+<!-- Resumen -->
+<section class="mb-6 grid gap-px overflow-hidden rounded-xl bg-white/5 sm:grid-cols-2 xl:grid-cols-5" aria-label="Resumen">
+  <div class="bg-[#0e1626] p-5">
+    <p class="text-sm text-slate-400">Bases activas</p>
+    <p class="mt-2 text-3xl font-semibold text-white">{{ dbs_active }}<span class="text-lg font-normal text-slate-500"> de {{ dbs_total }}</span></p>
+    <p class="mt-1 text-sm text-slate-500">en {{ servers_total }} servidor{{ 'es' if servers_total != 1 }}</p>
+  </div>
+
+  <div class="bg-[#0e1626] p-5">
+    <p class="text-sm text-slate-400">Respaldos exitosos, 30 días</p>
+    {% if rate is not none %}
+      <p class="mt-2 text-3xl font-semibold {{ 'text-emerald-300' if rate >= 95 else ('text-amber-300' if rate >= 80 else 'text-red-300') }}">{{ rate }}%</p>
+      <p class="mt-1 text-sm text-slate-500">{{ ok30 }} de {{ total30 }}{% if failed7 %}, {{ failed7 }} fallo{{ 's' if failed7 > 1 }} esta semana{% endif %}</p>
+    {% else %}
+      <p class="mt-2 text-3xl font-semibold text-slate-500">Sin datos</p>
+      <p class="mt-1 text-sm text-slate-500">Aparece tras el primer respaldo</p>
+    {% endif %}
+  </div>
+
+  <div class="bg-[#0e1626] p-5">
+    <p class="text-sm text-slate-400">Espacio de todos los respaldos</p>
+    <p class="mt-2 text-3xl font-semibold text-white">{{ used_all|filesize }}</p>
+    <p class="mt-1 text-sm text-slate-500">Todo el historial, de cualquier carpeta</p>
+  </div>
+
+  <div class="bg-[#0e1626] p-5">
+    <p class="text-sm text-slate-400">Respaldos en la carpeta actual</p>
+    <p class="mt-2 text-3xl font-semibold text-white">{{ used|filesize }}</p>
+    <p class="mt-1 truncate font-mono text-xs text-slate-500" title="{{ folder_now }}">{{ folder_now }}</p>
+    {% if disk %}
+      <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800" role="img" aria-label="Disco usado {{ disk.pct }}%">
+        <div class="h-full rounded-full {{ 'bg-red-400' if disk.pct >= 90 else ('bg-amber-400' if disk.pct >= 75 else 'bg-indigo-400') }}" style="width: {{ disk.pct }}%"></div>
+      </div>
+      <p class="mt-1 text-sm text-slate-500">{{ disk.free|filesize }} libres en disco</p>
+    {% endif %}
+  </div>
+
+  <div class="bg-[#0e1626] p-5">
+    <p class="text-sm text-slate-400">Próximo respaldo automático</p>
+    {% if next_run %}
+      <p class="mt-2 text-3xl font-semibold text-white">{{ next_run.strftime('%H:%M') }}</p>
+      <p class="mt-1 text-sm text-slate-500">{{ next_in }}, {{ auto_times|length }} al día{% if avg_dur %}, dura cerca de {{ avg_dur|dur }}{% endif %}</p>
+    {% elif not auto_enabled %}
+      <p class="mt-2 text-3xl font-semibold text-slate-500">Desactivado</p>
+      <p class="mt-1 text-sm text-slate-500">Actívalo en <a href="/settings" class="text-indigo-300 underline underline-offset-2">Configuración</a></p>
+    {% else %}
+      <p class="mt-2 text-3xl font-semibold text-slate-500">Inactivo</p>
+      <p class="mt-1 text-sm text-slate-500">Inicia la app con python app.py para activarlo</p>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Estado por base (se actualiza solo) -->
+<div class="mb-6" hx-get="/partials/health" hx-trigger="every 3s" hx-swap="innerHTML">
+  {% include "partials/_health.html" %}
+</div>
+
+<!-- Actividad reciente (se actualiza sola) -->
+<div hx-get="/partials/runs" hx-trigger="every 3s" hx-swap="innerHTML">
+  {% include "partials/_runs.html" %}
+</div>
+{% endblock %}

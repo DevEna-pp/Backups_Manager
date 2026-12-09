@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar | Respaldos ENA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'] } } } }
+  </script>
+  <style>body { background: #0a101c; }</style>
+</head>
+<body class="flex min-h-full items-center justify-center px-4 font-sans text-slate-200 antialiased">
+  <main class="w-full max-w-sm">
+    <div class="mb-8 text-center">
+      <span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300">
+        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </span>
+      <h1 class="text-xl font-semibold text-white">Respaldos ENA</h1>
+      <p class="mt-1 text-sm text-slate-400">Ingresa con tu correo para administrar los respaldos.</p>
+    </div>
+
+    <div class="rounded-xl border border-white/5 bg-[#0e1626] p-6">
+      {% for m in get_flashed_messages() %}
+        <div class="mb-4 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">{{ m }}</div>
+      {% endfor %}
+
+      <form method="post" class="space-y-4">
+        <div>
+          <label for="email" class="mb-1 block text-sm text-slate-400">Correo</label>
+          <input id="email" type="email" name="email" required autofocus autocomplete="username"
+                 class="w-full rounded-lg border border-white/10 bg-[#0a101c] px-3 py-2.5 text-white focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400">
+        </div>
+        <div>
+          <label for="password" class="mb-1 block text-sm text-slate-400">Contraseña</label>
+          <input id="password" type="password" name="password" required autocomplete="current-password"
+                 class="w-full rounded-lg border border-white/10 bg-[#0a101c] px-3 py-2.5 text-white focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400">
+        </div>
+        <button class="w-full rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300">
+          Iniciar sesión
+        </button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

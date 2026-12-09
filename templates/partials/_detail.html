@@ -1,0 +1,89 @@
+{% set running = b.status in ('pending', 'running') %}
+{% set total = (b.files|map(attribute='size')|sum) if b.files else 0 %}
+{% set colors = {"info": "text-sky-300", "ok": "text-emerald-400", "error": "text-red-400", "warn": "text-amber-300"} %}
+{% set marks = {"info": "›", "ok": "✓", "error": "✗", "warn": "!"} %}
+
+<div id="panel" {% if running %}hx-get="/backups/{{ b.id }}/panel" hx-trigger="every 1500ms" hx-swap="outerHTML"{% endif %}>
+
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 class="text-2xl font-semibold text-white">{{ b.connection.name }}</h1>
+      {{ badge(b.status) }}
+    </div>
+    <form method="post" action="/backups/run/{{ b.connection.id }}">
+      <button class="btn-ghost btn-sm {{ 'opacity-50 cursor-not-allowed' if running }}" {% if running %}disabled{% endif %}>
+        {{ icon('retry', 'h-3.5 w-3.5') }} Volver a respaldar
+      </button>
+    </form>
+  </div>
+
+  <section class="mb-6 grid gap-px overflow-hidden rounded-xl bg-white/5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Datos del respaldo">
+    <div class="bg-[#0e1626] p-5">
+      <p class="text-sm text-slate-400">Inicio</p>
+      <p class="mt-1 text-lg font-medium text-white">{{ b.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</p>
+      <p class="text-sm text-slate-500">{{ b.created_at|ago }}</p>
+    </div>
+    <div class="bg-[#0e1626] p-5">
+      <p class="text-sm text-slate-400">Duración</p>
+      <p class="mt-1 text-lg font-medium text-white">{{ ((b.finished_at or now) - b.created_at).total_seconds()|dur }}</p>
+      <p class="text-sm text-slate-500">{{ 'Terminó ' ~ (b.finished_at.strftime('%H:%M:%S')) if b.finished_at else 'Todavía en proceso' }}</p>
+    </div>
+    <div class="bg-[#0e1626] p-5">
+      <p class="text-sm text-slate-400">Servidor</p>
+      <p class="mt-1 flex items-center gap-2 text-lg font-medium text-white">{{ os_logo(b.connection.server.os, 'md') }}{{ b.connection.server.name }}</p>
+      <p class="font-mono text-sm text-slate-500">{{ b.connection.server.host }}</p>
+    </div>
+    <div class="bg-[#0e1626] p-5">
+      <p class="text-sm text-slate-400">Base y tipo</p>
+      <p class="mt-1 truncate font-mono text-lg font-medium text-white" title="{{ b.connection.database }}">{{ b.connection.database }}</p>
+      <p class="text-sm text-slate-500">{{ b.connection.mode|modelabel }}</p>
+    </div>
+  </section>
+
+  <section class="panel mb-6" aria-label="Archivos generados">
+    <div class="flex items-center justify-between border-b border-white/5 px-5 py-4">
+      <h2 class="font-semibold text-white">Archivos</h2>
+      {% if b.files %}<p class="text-sm text-slate-400">{{ b.files|length }} archivo{{ 's' if b.files|length > 1 }}, {{ total|filesize }}</p>{% endif %}
+    </div>
+    {% for f in b.files or [] %}
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 {{ 'border-t border-white/5' if not loop.first }}">
+      <div class="flex items-center gap-3">
+        <span class="text-slate-500">{{ icon('file') }}</span>
+        <div>
+          <p class="break-all font-mono text-sm text-white">{{ f.name }}</p>
+          <p class="text-xs text-slate-500">{{ f.size|filesize }}</p>
+        </div>
+      </div>
+      <a href="/backups/{{ b.id }}/download/{{ loop.index0 }}" class="btn-primary btn-sm">{{ icon('download', 'h-3.5 w-3.5') }} Descargar</a>
+    </div>
+    {% else %}
+    <p class="px-5 py-8 text-center text-sm text-slate-400">
+      {% if running %}Los archivos aparecen aquí cuando termine el respaldo.
+      {% elif b.status == 'failed' %}Este respaldo falló y no generó archivos. Revisa el log para ver la causa.
+      {% else %}Este respaldo no tiene archivos descargables. Revisa el log por si quedaron en el servidor.{% endif %}
+    </p>
+    {% endfor %}
+  </section>
+
+  <section aria-label="Log del respaldo">
+    <div class="overflow-hidden rounded-xl border border-white/10 bg-[#070b14]">
+      <div class="flex items-center justify-between border-b border-white/5 px-4 py-2.5">
+        <div class="flex items-center gap-2 text-sm text-slate-400">{{ icon('terminal', 'h-4 w-4') }} Log</div>
+        {% if running %}<span class="flex items-center gap-2 text-xs text-sky-300"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400"></span>Actualizando</span>{% endif %}
+      </div>
+      <div id="logbox" class="max-h-96 overflow-y-auto p-4 font-mono text-[13px] leading-6">
+        {% for t, lvl, msg in lines %}
+          <div class="flex gap-3 {{ colors.get(lvl, 'text-slate-300') }}">
+            <span class="shrink-0 text-slate-600">{{ t }}</span>
+            <span class="shrink-0 w-3 text-center">{{ marks.get(lvl, '›') }}</span>
+            <span class="break-words">{{ msg }}</span>
+          </div>
+        {% else %}
+          <p class="text-slate-500">{{ 'Esperando turno en la cola…' if running else 'Sin mensajes.' }}</p>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <script>(function () { var l = document.getElementById('logbox'); if (l) l.scrollTop = l.scrollHeight; })();</script>
+</div>

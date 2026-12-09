@@ -1,0 +1,36 @@
+# ── Datos críticos / secretos (NO subir) ─────────────────────
+# Claves SECRET_KEY y FERNET_KEY (ver .env.example)
+.env
+.env.*
+!.env.example
+
+# Base de datos de la app (usuarios, servidores y contraseñas cifradas)
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Respaldos generados (archivos .sql / .bak de las bases)
+storage/
+*.bak
+*.sql
+*.zip
+*.7z
+
+# Logs
+logs/
+*.log
+
+# ── Python / entorno ────────────────────────────────────────
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# ── Sistema / editores ──────────────────────────────────────
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+.claude/

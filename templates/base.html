@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Respaldos ENA{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: {
+      sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+      mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'] } } } }
+  </script>
+  <style type="text/tailwindcss">
+    @layer components {
+      .panel { @apply rounded-xl border border-white/5 bg-[#0e1626]; }
+      .fld { @apply w-full rounded-lg border border-white/10 bg-[#0a101c] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400; }
+      .lbl { @apply mb-1 block text-sm text-slate-400; }
+      .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300; }
+      .btn-primary { @apply btn bg-indigo-500 text-white hover:bg-indigo-400; }
+      .btn-ghost { @apply btn border border-white/10 text-slate-200 hover:bg-white/5; }
+      .btn-sm { @apply px-3 py-1.5 text-xs; }
+    }
+  </style>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    body { background: #0a101c; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body class="h-full font-sans text-slate-200 antialiased">
+
+  <header class="sticky top-0 z-30 flex items-center justify-between border-b border-white/5 bg-[#0a101c]/90 px-4 py-3 backdrop-blur lg:hidden">
+    <div class="flex items-center gap-2 font-semibold text-white">{{ icon('shield', 'h-5 w-5 text-indigo-400') }} Respaldos ENA</div>
+    <button type="button" aria-label="Abrir menú" onclick="document.getElementById('sidebar').classList.toggle('-translate-x-full')"
+            class="rounded-lg p-2 text-slate-300 hover:bg-white/5">{{ icon('menu') }}</button>
+  </header>
+
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-white/5 bg-[#0c1322] p-4 transition-transform lg:translate-x-0">
+    <div class="mb-8 flex items-center gap-3 px-2 pt-1">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300">{{ icon('shield') }}</span>
+      <div>
+        <p class="font-semibold leading-tight text-white">Respaldos ENA</p>
+        <p class="text-xs text-slate-500">Bases de datos</p>
+      </div>
+    </div>
+
+    <nav class="space-y-1">
+      {% set items = [("/", "dashboard", "Dashboard"), ("/history", "history", "Historial"),
+                      ("/servers", "server", "Servidores"), ("/databases", "database", "Bases de datos"),
+                      ("/settings", "settings", "Configuración")] %}
+      {% for href, ic, label in items %}
+        {% set active = (request.path == href) or (href == '/history' and request.path.startswith('/backups'))
+                        or (href not in ('/', '/history') and request.path.startswith(href)) %}
+        <a href="{{ href }}" {% if active %}aria-current="page"{% endif %}
+           class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium {{ 'bg-white/[0.07] text-white' if active else 'text-slate-400 hover:bg-white/5 hover:text-white' }}">
+          <span class="{{ 'text-indigo-300' if active else 'text-slate-500' }}">{{ icon(ic) }}</span>{{ label }}
+        </a>
+      {% endfor %}
+    </nav>
+
+    <div class="mt-auto space-y-3">
+      {% if running_count %}
+      <a href="/" class="flex items-center gap-2 rounded-lg bg-sky-400/10 px-3 py-2 text-xs text-sky-200">
+        <span class="h-2 w-2 animate-pulse rounded-full bg-sky-400"></span>
+        {{ running_count }} respaldo{{ 's' if running_count > 1 }} en curso
+      </a>
+      {% endif %}
+      {% if current_user.is_authenticated %}
+      <div class="flex items-center justify-between rounded-lg border border-white/5 px-3 py-2">
+        <p class="truncate text-sm text-slate-300" title="{{ current_user.email }}">{{ current_user.email }}</p>
+        <a href="/logout" title="Cerrar sesión" aria-label="Cerrar sesión" class="ml-2 text-slate-500 hover:text-white">{{ icon('logout', 'h-4 w-4') }}</a>
+      </div>
+      {% endif %}
+    </div>
+  </aside>
+
+  <main class="lg:pl-64">
+    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}
+  <div class="fixed bottom-5 right-5 z-50 max-w-md space-y-2" role="status">
+    {% for cat, m in msgs %}
+    <div class="toast flex items-start gap-2 rounded-lg border {{ 'border-red-500/40' if cat == 'error' else 'border-white/10' }} bg-[#16203a] px-4 py-3 text-sm text-white shadow-xl">
+      <span class="mt-0.5 shrink-0 {{ 'text-red-400' if cat == 'error' else 'text-emerald-400' }}">{{ icon('x' if cat == 'error' else 'check', 'h-4 w-4') }}</span>{{ m }}
+    </div>
+    {% endfor %}
+  </div>
+  <script>setTimeout(function () { document.querySelectorAll('.toast').forEach(function (t) { t.remove(); }); }, 7000);</script>
+  {% endif %}{% endwith %}
+
+  <script>
+    // HTMX descarta las respuestas 4xx/5xx; aquí las mostramos para ver el error real.
+    document.body.addEventListener('htmx:beforeSwap', function (e) {
+      if (e.detail.xhr.status >= 400) { e.detail.shouldSwap = true; e.detail.isError = false; }
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

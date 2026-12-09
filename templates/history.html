@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Historial | Respaldos ENA{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold text-white">Historial</h1>
+  <p class="mt-1 text-sm text-slate-400">Todos los respaldos, del más reciente al más antiguo.</p>
+</div>
+
+<form method="get" class="mb-4 flex flex-wrap items-end gap-3">
+  <div>
+    <label for="db" class="lbl">Base de datos</label>
+    <select id="db" name="db" class="fld min-w-[12rem]">
+      <option value="">Todas</option>
+      {% for d in dbs %}<option value="{{ d.id }}" {{ 'selected' if cid == d.id }}>{{ d.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="status" class="lbl">Estado</label>
+    <select id="status" name="status" class="fld min-w-[10rem]">
+      <option value="">Todos</option>
+      {% for v, l in [("success", "Exitoso"), ("warning", "Con aviso"), ("failed", "Falló"), ("running", "En curso"), ("pending", "En cola")] %}
+        <option value="{{ v }}" {{ 'selected' if st == v }}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="btn-ghost">Filtrar</button>
+  {% if cid or st %}<a href="/history" class="py-2 text-sm text-slate-400 hover:text-white">Quitar filtros</a>{% endif %}
+</form>
+
+<section class="panel overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[40rem] text-left text-sm">
+      <thead class="text-slate-400">
+        <tr>
+          <th class="px-5 py-3 font-medium">Base</th>
+          <th class="px-3 py-3 font-medium">Estado</th>
+          <th class="px-3 py-3 font-medium">Inicio</th>
+          <th class="px-3 py-3 font-medium">Duración</th>
+          <th class="px-3 py-3 font-medium">Tamaño</th>
+          <th class="px-5 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for b in p.items %}
+        <tr class="hover:bg-white/[0.02]">
+          <td class="px-5 py-3">
+            <p class="font-medium text-white">{{ b.connection.name }}</p>
+            <p class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">{{ os_logo(b.connection.server.os, 'sm') }}{{ b.connection.server.name }}</p>
+          </td>
+          <td class="px-3 py-3">{{ badge(b.status) }}</td>
+          <td class="px-3 py-3">
+            <p class="text-slate-200">{{ b.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+            <p class="text-xs text-slate-500">{{ b.created_at|ago }}</p>
+          </td>
+          <td class="px-3 py-3 text-slate-300">{{ ((b.finished_at or now) - b.created_at).total_seconds()|dur }}</td>
+          <td class="px-3 py-3 text-slate-300">
+            {% if b.files %}{{ (b.files|map(attribute='size')|sum)|filesize }}, {{ b.files|length }} archivo{{ 's' if b.files|length > 1 }}{% else %}<span class="text-slate-600">Sin archivos</span>{% endif %}
+          </td>
+          <td class="px-5 py-3 text-right"><a href="/backups/{{ b.id }}" class="text-indigo-300 hover:text-indigo-200">Ver detalle</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">
+          {% if cid or st %}Ningún respaldo coincide con esos filtros.{% else %}Todavía no se ha ejecutado ningún respaldo.{% endif %}
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if p.pages > 1 %}
+  <div class="flex items-center justify-between border-t border-white/5 px-5 py-3 text-sm">
+    <p class="text-slate-400">Página {{ p.page }} de {{ p.pages }}, {{ p.total }} respaldos</p>
+    <div class="flex gap-2">
+      {% if p.has_prev %}<a class="btn-ghost btn-sm" href="{{ url_for('history', page=p.prev_num, db=cid, status=st) }}">Anterior</a>{% endif %}
+      {% if p.has_next %}<a class="btn-ghost btn-sm" href="{{ url_for('history', page=p.next_num, db=cid, status=st) }}">Siguiente</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

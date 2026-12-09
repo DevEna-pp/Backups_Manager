@@ -1,0 +1,20 @@
+RESPALDOS ENA - gestor de respaldos (Flask)
+
+PRIMERA VEZ
+1. instalar.bat       -> crea el entorno, instala paquetes y genera el .env
+2. crear_usuario.bat  -> tu usuario de acceso
+3. sembrar_datos.bat  -> crea los 3 servidores y 4 bases (te pide las contrasenas)
+4. iniciar.bat        -> abre http://localhost:8000
+
+DESPUES: solo iniciar.bat.
+
+IMPORTANTE
+- Es una app de Python: se ejecuta con iniciar.bat, NO a traves de Apache/XAMPP.
+- Guarda una copia de .env y de instance\backups.db. Sin la clave FERNET_KEY
+  no se pueden descifrar las contrasenas guardadas.
+- Los respaldos caen en la carpeta storage\.
+
+CONFIGURACION (menu lateral)
+- Respaldos automaticos: activar/desactivar y elegir las horas (o repartir N veces al dia).
+- Carpeta de respaldos: cambiar donde se guardan los archivos nuevos.
+- SQL Server: elegir por base si se genera solo .sql, solo .bak o ambos.

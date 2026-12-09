@@ -1,0 +1,3 @@
+# Esta carpeta es una app de Python que corre en el puerto 8000.
+# Apache no debe servir nada de aqui (contiene .env, la base de datos y los respaldos).
+Require all denied

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ b.connection.name }} | Respaldos ENA{% endblock %}
+
+{% block content %}
+<a href="/history" class="mb-4 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">
+  {{ icon('back', 'h-4 w-4') }} Volver al historial
+</a>
+
+{% include "partials/_detail.html" %}
+{% endblock %}
