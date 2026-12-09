@@ -16,7 +16,12 @@ class User(UserMixin, db.Model):
         self.password_hash = generate_password_hash(p)
 
     def check_password(self, p):
-        return check_password_hash(self.password_hash, p)
+        return bool(self.password_hash) and check_password_hash(self.password_hash, p)
+
+    @property
+    def needs_password(self):
+        """Usuario creado sin contraseña: debe crearla en su primer inicio de sesión."""
+        return not self.password_hash
 
 
 class Server(db.Model):

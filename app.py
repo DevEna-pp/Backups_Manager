@@ -1,8 +1,9 @@
 import os
+import click
 from dotenv import load_dotenv
 load_dotenv()
 
-from flask import Flask, render_template, request, redirect, url_for, send_file, flash, abort
+from flask import Flask, render_template, request, redirect, url_for, send_file, flash, abort, session
 from flask_login import LoginManager, login_user, logout_user, login_required
 from markupsafe import escape
 from sqlalchemy import func
@@ -132,6 +133,19 @@ def create_app():
         db.session.commit()
         print("Usuario creado")
 
+    @app.cli.command("invite-user")
+    @click.argument("emails", nargs=-1, required=True)
+    def invite_user(emails):
+        """Crea usuarios sin contraseña: la crean ellos en su primer inicio de sesión."""
+        for email in emails:
+            email = email.strip().lower()
+            if User.query.filter(func.lower(User.email) == email).first():
+                print(f"{email}: ya existe, no se toca.")
+                continue
+            db.session.add(User(email=email, password_hash=""))
+            print(f"{email}: creado (definirá su contraseña al entrar).")
+        db.session.commit()
+
     @app.cli.command("seed")
     def seed():
         """Crea los 3 servidores y 4 bases de la infraestructura (solo la primera vez)."""
@@ -198,12 +212,36 @@ def create_app():
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if request.method == "POST":
-            u = User.query.filter_by(email=request.form["email"]).first()
-            if u and u.check_password(request.form["password"]):
+            email = request.form["email"].strip().lower()
+            u = User.query.filter(func.lower(User.email) == email).first()
+            if u and u.needs_password:
+                session["setup_uid"] = u.id
+                return redirect(url_for("first_password", next=request.args.get("next")))
+            if u and u.check_password(request.form.get("password", "")):
                 login_user(u)
                 return redirect(request.args.get("next") or url_for("dashboard"))
             flash("El correo o la contraseña no son correctos.")
         return render_template("login.html")
+
+    @app.route("/primer-acceso", methods=["GET", "POST"])
+    def first_password():
+        u = db.session.get(User, session.get("setup_uid") or 0)
+        if not u or not u.needs_password:
+            session.pop("setup_uid", None)
+            return redirect(url_for("login"))
+        if request.method == "POST":
+            p1, p2 = request.form.get("password", ""), request.form.get("password2", "")
+            if len(p1) < 8:
+                flash("La contraseña debe tener al menos 8 caracteres.")
+            elif p1 != p2:
+                flash("Las contraseñas no coinciden.")
+            else:
+                u.set_password(p1)
+                db.session.commit()
+                session.pop("setup_uid", None)
+                login_user(u)
+                return redirect(request.args.get("next") or url_for("dashboard"))
+        return render_template("first_password.html", email=u.email)
 
     @app.route("/logout")
     def logout():
